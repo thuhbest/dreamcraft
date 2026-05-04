@@ -1,267 +1,257 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <title>DreamCraft: Evolved</title>
-  <meta charset="UTF-8">
-  <script src="https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js"></script>
-  <style>
-    :root {
-      --primary: #6c5ce7;
-      --accent: #a29bfe;
-      --danger: #ff7675;
-      --success: #55efc4;
-    }
-    body { 
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
-      text-align: center; 
-      background: linear-gradient(135deg, #1e272e 0%, #2f3640 100%); 
-      color: white;
-      margin: 0; 
-      overflow: hidden;
-    }
-    .container { padding: 20px; }
-    h1 { margin-bottom: 10px; text-shadow: 0 0 10px var(--accent); }
-    #dreamInput { 
-      width: 60%; padding: 12px; border-radius: 25px; border: none; 
-      font-size: 16px; outline: none; margin-bottom: 10px;
-    }
-    .btn {
-      padding: 12px 25px; font-size: 16px; cursor: pointer; border-radius: 25px;
-      border: none; transition: 0.3s; font-weight: bold; margin: 5px;
-    }
-    #generateButton { background: var(--primary); color: white; }
-    #generateButton:hover { transform: scale(1.05); background: var(--accent); }
-    #canvas { 
-      background: rgba(0,0,0,0.3); border: 2px solid var(--accent); 
-      border-radius: 15px; box-shadow: 0 0 20px rgba(162, 155, 254, 0.2);
-      display: block; margin: 10px auto; max-width: 95vw;
-    }
-    #ui-overlay { position: relative; font-size: 20px; }
-    #error { color: var(--danger); font-size: 14px; height: 20px; }
-    footer { font-size: 12px; opacity: 0.6; margin-top: 10px; }
-    .status-msg { font-weight: bold; margin: 10px; display: none; }
-  </style>
+    <meta charset="UTF-8">
+    <title>DreamCraft: Synthesis</title>
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js"></script>
+    <style>
+        :root { --bg: #0a0a12; --accent: #6c5ce7; --panel: rgba(255,255,255,0.05); }
+        body { 
+            font-family: 'Inter', sans-serif; background: var(--bg); color: white; 
+            margin: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center;
+        }
+        #ui { padding: 20px; z-index: 10; width: 100%; max-width: 800px; text-align: center; }
+        #canvas-container { position: relative; border-radius: 20px; overflow: hidden; box-shadow: 0 0 50px rgba(0,0,0,0.5); }
+        canvas { background: #111; display: block; cursor: none; }
+        input { 
+            background: var(--panel); border: 1px solid var(--accent); padding: 12px 20px; 
+            border-radius: 30px; color: white; width: 60%; font-size: 16px; outline: none;
+        }
+        button {
+            background: var(--accent); color: white; border: none; padding: 12px 25px;
+            border-radius: 30px; font-weight: bold; cursor: pointer; transition: 0.2s;
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(108, 92, 231, 0.4); }
+        #stats { display: flex; justify-content: space-around; margin: 15px 0; font-size: 1.2rem; font-weight: 200; }
+        .high { color: #fab1a0; font-weight: bold; }
+    </style>
 </head>
 <body>
 
-<div class="container">
-  <h1>DreamCraft</h1>
-  <p>Describe a dream to shape your world...</p>
-  <input type="text" id="dreamInput" placeholder="I was a bird flying over a neon city...">
-  <br>
-  <button id="generateButton" class="btn" onclick="startGame()">MANIFEST DREAM</button>
-  <div id="error"></div>
-  
-  <div id="ui-overlay">
-    <span id="scoreboard">Score: 0 | Best: 0</span>
-    <div id="gameOver" class="status-msg" style="color: var(--danger);"></div>
-    <div id="congrats" class="status-msg" style="color: var(--success);">NEW HIGH SCORE!</div>
-    <button id="shareButton" class="btn" style="background: #008CBA; display:none;" onclick="shareDream()">Share Dream</button>
-  </div>
+<div id="ui">
+    <h1>DREAMCRAFT <span style="font-weight: 200; font-size: 0.5em; letter-spacing: 4px;">SYNTHESIS</span></h1>
+    <input type="text" id="dreamInput" placeholder="Describe your dream to begin...">
+    <button onclick="startGame()">MANIFEST</button>
+    <div id="stats">
+        <span>SCORE: <span id="score">0</span></span>
+        <span>COMBO: <span id="combo">1.0</span>x</span>
+        <span>BEST: <span id="highScore" class="high">0</span></span>
+    </div>
+</div>
 
-  <canvas id="canvas" width="800" height="400"></canvas>
-  <footer>© 2026 Thuhbest | Created with Pyodide & JS</footer>
+<div id="canvas-container">
+    <canvas id="gameCanvas" width="900" height="500"></canvas>
 </div>
 
 <script>
-  let pyodideReadyPromise = loadPyodide();
-  let canvas, ctx, player, score, highScore, dreams, gameRunning, dangerBall, gameTime, keys = {};
-  const colors = ["#55efc4", "#81ecec", "#74b9ff", "#a29bfe", "#fab1a0"];
+let pyodideReadyPromise = loadPyodide();
+let canvas = document.getElementById("gameCanvas");
+let ctx = canvas.getContext("2d");
 
-  function initGame(character, background) {
-    canvas = document.getElementById("canvas");
-    ctx = canvas.getContext("2d");
-    
-    player = {
-      x: 400, y: 200, 
-      vx: 0, vy: 0, // Velocity for smooth movement
-      size: 20, 
-      speed: 0.8, friction: 0.92,
-      color: character === "bird" ? "#fdcb6e" : "#0984e3"
-    };
+let game = {
+    running: false,
+    score: 0,
+    highScore: localStorage.getItem('dc_high') || 0,
+    combo: 1,
+    time: 0,
+    shake: 0,
+    fragments: [],
+    nightmares: [],
+    history: [] // For the Mimic Shadow
+};
 
-    score = 0;
-    highScore = localStorage.getItem("highScore") || 0;
-    dreams = { good: [], bad: [], bg: background };
-    gameRunning = true;
-    gameTime = 0;
-    dangerBall = null;
+let player = {
+    x: 450, y: 250, size: 12, vx: 0, vy: 0,
+    tail: [], // The 2048-style fragment chain
+    color: '#6c5ce7'
+};
 
-    // Reset UI
-    document.querySelectorAll('.status-msg').forEach(el => el.style.display = 'none');
-    document.getElementById("shareButton").style.display = "none";
-    updateScoreboard();
-    
-    requestAnimationFrame(gameLoop);
-  }
+const COLORS = ["#55efc4", "#81ecec", "#74b9ff", "#a29bfe", "#ff7675"];
 
-  function updateScoreboard() {
-    document.getElementById("scoreboard").textContent = `Score: ${score} | Best: ${highScore}`;
-  }
+function init() {
+    game.score = 0;
+    game.combo = 1;
+    game.fragments = [];
+    game.nightmares = [];
+    game.history = [];
+    game.time = 0;
+    player.tail = [];
+    player.x = canvas.width/2;
+    player.y = canvas.height/2;
+    game.running = true;
+    document.getElementById('highScore').textContent = game.highScore;
+    requestAnimationFrame(loop);
+}
 
-  function gameLoop() {
-    if (!gameRunning) return;
+function loop() {
+    if (!game.running) return;
     update();
     draw();
-    requestAnimationFrame(gameLoop);
-  }
+    requestAnimationFrame(loop);
+}
 
-  function update() {
-    gameTime++;
-
-    // 1. Smooth Player Movement
-    if (keys['ArrowRight'] || keys['d']) player.vx += player.speed;
-    if (keys['ArrowLeft'] || keys['a']) player.vx -= player.speed;
-    if (keys['ArrowUp'] || keys['w']) player.vy -= player.speed;
-    if (keys['ArrowDown'] || keys['s']) player.vy += player.speed;
-
-    player.vx *= player.friction;
-    player.vy *= player.friction;
+function update() {
+    game.time++;
+    
+    // 1. Input & Physics (Velocity based)
+    const speed = 0.8;
+    if (keys['w'] || keys['ArrowUp']) player.vy -= speed;
+    if (keys['s'] || keys['ArrowDown']) player.vy += speed;
+    if (keys['a'] || keys['ArrowLeft']) player.vx -= speed;
+    if (keys['d'] || keys['ArrowRight']) player.vx += speed;
+    
+    player.vx *= 0.93;
+    player.vy *= 0.93;
     player.x += player.vx;
     player.y += player.vy;
 
-    // Boundary check
-    player.x = Math.max(player.size, Math.min(canvas.width - player.size, player.x));
-    player.y = Math.max(player.size, Math.min(canvas.height - player.size, player.y));
-
-    // 2. Spawn Logic
-    if (gameTime % 60 === 0) {
-      dreams.good.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        r: 10, pulse: 0, color: colors[Math.floor(Math.random() * colors.length)]
-      });
-    }
-    if (gameTime % 120 === 0) {
-        dreams.bad.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: 12 });
+    // Boundaries
+    if (player.x < 0 || player.x > canvas.width || player.y < 0 || player.y > canvas.height) {
+        die("Lost in the Void");
     }
 
-    // 3. Danger Ball (Nightmare Stalker)
-    if (score >= 50) {
-      if (!dangerBall) {
-        dangerBall = { x: 0, y: 0, r: 25, speed: 1.5 };
-      }
-      let dx = player.x - dangerBall.x;
-      let dy = player.y - dangerBall.y;
-      let dist = Math.sqrt(dx*dx + dy*dy);
-      dangerBall.x += (dx/dist) * dangerBall.speed;
-      dangerBall.y += (dy/dist) * dangerBall.speed;
-      dangerBall.speed += 0.0001; // Gets faster!
+    // 2. Track History for the Shadow Mimic
+    game.history.push({x: player.x, y: player.y});
+    if (game.history.length > 90) game.history.shift(); // 1.5 second delay
 
-      if (dist < player.size + dangerBall.r) endGame("The Stalker caught you.");
+    // 3. Spawning
+    if (game.time % 50 === 0) {
+        game.fragments.push({
+            x: Math.random() * (canvas.width-40) + 20,
+            y: Math.random() * (canvas.height-40) + 20,
+            color: COLORS[Math.floor(Math.random() * COLORS.length)],
+            life: 400
+        });
+    }
+    
+    if (game.time % 150 === 0 && game.time > 300) {
+        game.nightmares.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            vx: (Math.random() - 0.5) * 3,
+            vy: (Math.random() - 0.5) * 3
+        });
     }
 
-    // 4. Collisions
-    dreams.good = dreams.good.filter(d => {
-      let dist = Math.hypot(player.x - d.x, player.y - d.y);
-      if (dist < player.size + d.r) {
-        score += 10;
-        updateScoreboard();
-        return false;
-      }
-      return true;
+    // 4. Collision & Synthesis Logic (The "2048" Heart)
+    game.fragments.forEach((f, i) => {
+        let d = Math.hypot(player.x - f.x, player.y - f.y);
+        if (d < 25) {
+            game.fragments.splice(i, 1);
+            
+            // Check for color match with last item in tail
+            if (player.tail.length > 0 && player.tail[player.tail.length-1].color === f.color) {
+                // SYNTHESIS!
+                player.tail.pop();
+                game.score += 100 * game.combo;
+                game.combo += 0.2;
+                game.shake = 10;
+            } else {
+                player.tail.push({ color: f.color });
+                if (player.tail.length > 10) die("Overwhelmed by Fragments");
+            }
+            updateUI();
+        }
     });
 
-    dreams.bad.forEach(d => {
-        let dist = Math.hypot(player.x - d.x, player.y - d.y);
-        if (dist < player.size + d.r) endGame("You touched a Nightmare.");
-    });
-  }
-
-  function draw() {
-    // Background
-    ctx.fillStyle = dreams.bg === "forest" ? "#1b3022" : "#2d3436";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Aesthetics: Watermark
-    ctx.globalAlpha = 0.1;
-    ctx.fillStyle = "white";
-    ctx.font = "bold 40px Arial";
-    ctx.fillText("DREAMCRAFT", canvas.width/2 - 130, canvas.height/2);
-    ctx.globalAlpha = 1.0;
-
-    // Draw Good Dreams (Glowing)
-    dreams.good.forEach(d => {
-      ctx.shadowBlur = 15;
-      ctx.shadowColor = d.color;
-      ctx.fillStyle = d.color;
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.r, 0, Math.PI*2);
-      ctx.fill();
+    // 5. Nightmare & Shadow Mimic Collision
+    game.nightmares.forEach(n => {
+        n.x += n.vx; n.y += n.vy;
+        if (n.x < 0 || n.x > canvas.width) n.vx *= -1;
+        if (n.y < 0 || n.y > canvas.height) n.vy *= -1;
+        if (Math.hypot(player.x - n.x, player.y - n.y) < 20) die("Consumed by Nightmares");
     });
 
-    // Draw Bad Dreams (Nightmares)
-    ctx.shadowBlur = 20;
-    ctx.shadowColor = "red";
-    dreams.bad.forEach(d => {
-      ctx.fillStyle = "#000";
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.r, 0, Math.PI*2);
-      ctx.fill();
-      ctx.strokeStyle = "red";
-      ctx.stroke();
-    });
+    // The Stalker Mimic (Shadow)
+    if (game.history.length >= 90) {
+        let shadow = game.history[0];
+        if (Math.hypot(player.x - shadow.x, player.y - shadow.y) < 15 && game.time > 100) {
+            die("The Shadow caught your trail");
+        }
+    }
+}
 
-    // Draw Stalker
-    if (dangerBall) {
-        ctx.shadowColor = "#ff7675";
-        ctx.fillStyle = "#ff7675";
+function draw() {
+    // Screen Shake
+    ctx.save();
+    if (game.shake > 0) {
+        ctx.translate(Math.random()*game.shake, Math.random()*game.shake);
+        game.shake *= 0.9;
+    }
+
+    ctx.fillStyle = '#0a0a12';
+    ctx.fillRect(0,0,canvas.width, canvas.height);
+
+    // Draw Shadow Trail
+    if (game.history.length > 1) {
         ctx.beginPath();
-        ctx.arc(dangerBall.x, dangerBall.y, dangerBall.r, 0, Math.PI*2);
-        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 0, 0, 0.2)";
+        ctx.lineWidth = 2;
+        game.history.forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.stroke();
     }
+
+    // Draw Shadow Mimic
+    if (game.history.length >= 90) {
+        let s = game.history[0];
+        ctx.fillStyle = "red";
+        ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI*2); ctx.fill();
+    }
+
+    // Draw Fragments
+    game.fragments.forEach(f => {
+        ctx.shadowBlur = 15; ctx.shadowColor = f.color;
+        ctx.fillStyle = f.color;
+        ctx.beginPath(); ctx.arc(f.x, f.y, 6, 0, Math.PI*2); ctx.fill();
+    });
+
+    // Draw Nightmares
+    ctx.shadowBlur = 0;
+    game.nightmares.forEach(n => {
+        ctx.fillStyle = "white";
+        ctx.beginPath(); ctx.arc(n.x, n.y, 10, 0, Math.PI*2); ctx.fill();
+    });
+
+    // Draw Player Tail (The Visual Build-up)
+    player.tail.forEach((t, i) => {
+        let target = game.history[game.history.length - (i * 8) - 1] || player;
+        ctx.fillStyle = t.color;
+        ctx.beginPath(); ctx.arc(target.x, target.y, 8 - (i*0.5), 0, Math.PI*2); ctx.fill();
+    });
 
     // Draw Player
-    ctx.shadowBlur = 10;
-    ctx.shadowColor = player.color;
-    ctx.fillStyle = player.color;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, player.size, 0, Math.PI*2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-  }
-
-  function endGame(reason) {
-    gameRunning = false;
-    document.getElementById("gameOver").textContent = `DREAM COLLAPSED: ${reason}`;
-    document.getElementById("gameOver").style.display = "block";
-    document.getElementById("shareButton").style.display = "inline-block";
+    ctx.fillStyle = "white";
+    ctx.beginPath(); ctx.arc(player.x, player.y, player.size, 0, Math.PI*2); ctx.fill();
     
-    if (score > highScore) {
-      localStorage.setItem("highScore", score);
-      document.getElementById("congrats").style.display = "block";
-    }
-  }
+    ctx.restore();
+}
 
-  window.addEventListener("keydown", e => keys[e.key] = true);
-  window.addEventListener("keyup", e => keys[e.key] = false);
+function updateUI() {
+    document.getElementById('score').textContent = Math.floor(game.score);
+    document.getElementById('combo').textContent = game.combo.toFixed(1);
+}
 
-  async function startGame() {
-    const input = document.getElementById("dreamInput").value;
-    if (!input) {
-      document.getElementById("error").textContent = "The dream world requires a description...";
-      return;
+function die(reason) {
+    game.running = false;
+    if (game.score > game.highScore) {
+        game.highScore = game.score;
+        localStorage.setItem('dc_high', game.score);
     }
+    alert(`DREAM COLLAPSED\nReason: ${reason}\nScore: ${game.score}`);
+    init();
+}
+
+let keys = {};
+window.onkeydown = (e) => keys[e.key] = true;
+window.onkeyup = (e) => keys[e.key] = false;
+
+async function startGame() {
+    const text = document.getElementById('dreamInput').value;
+    if (!text) return alert("You must describe the dream to manifest it.");
     
-    document.getElementById("generateButton").textContent = "MANIFESTING...";
+    // Logic setup via Pyodide
     let py = await pyodideReadyPromise;
     await py.runPythonAsync(`
-def analyze(text):
-    text = text.lower()
-    return {
-        "character": "bird" if any(x in text for x in ["fly", "bird", "wing", "sky"]) else "person",
-        "background": "forest" if any(x in text for x in ["forest", "tree", "nature", "wood"]) else "city"
-    }
-result = analyze("${input.replace(/"/g, '')}")
-    `);
-    const config = py.globals.get("result").toJs();
-    document.getElementById("generateButton").textContent = "MANIFEST DREAM";
-    initGame(config.character, config.background);
-  }
-
-  function shareDream() {
-    alert(`My dream score was ${score}! Can you beat it in DreamCraft?`);
-  }
-</script>
-</body>
-</html>
+def setup(t):
+    t = t.lower()
+    return "#ff7675" if "scary" in t or "dark" in t else "#6
