@@ -1,257 +1,1028 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>DreamCraft: Synthesis</title>
-    <script src="https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js"></script>
-    <style>
-        :root { --bg: #0a0a12; --accent: #6c5ce7; --panel: rgba(255,255,255,0.05); }
-        body { 
-            font-family: 'Inter', sans-serif; background: var(--bg); color: white; 
-            margin: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center;
-        }
-        #ui { padding: 20px; z-index: 10; width: 100%; max-width: 800px; text-align: center; }
-        #canvas-container { position: relative; border-radius: 20px; overflow: hidden; box-shadow: 0 0 50px rgba(0,0,0,0.5); }
-        canvas { background: #111; display: block; cursor: none; }
-        input { 
-            background: var(--panel); border: 1px solid var(--accent); padding: 12px 20px; 
-            border-radius: 30px; color: white; width: 60%; font-size: 16px; outline: none;
-        }
-        button {
-            background: var(--accent); color: white; border: none; padding: 12px 25px;
-            border-radius: 30px; font-weight: bold; cursor: pointer; transition: 0.2s;
-        }
-        button:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(108, 92, 231, 0.4); }
-        #stats { display: flex; justify-content: space-around; margin: 15px 0; font-size: 1.2rem; font-weight: 200; }
-        .high { color: #fab1a0; font-weight: bold; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumina — Weave the Light</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --ink: #06060e;
+    --ink2: #0e0e1c;
+    --ghost: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+    --text-dim: rgba(255,255,255,0.3);
+    --text-mid: rgba(255,255,255,0.6);
+    --text-bright: rgba(255,255,255,0.92);
+    --gold: #c8a96e;
+    --gold-dim: rgba(200,169,110,0.3);
+
+    --c1: #7eb8f7; /* azure */
+    --c2: #a78bfa; /* violet */
+    --c3: #34d399; /* mint */
+    --c4: #f472b6; /* rose */
+    --c5: #fbbf24; /* amber */
+  }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--ink);
+    font-family: 'DM Mono', monospace;
+    color: var(--text-bright);
+    user-select: none;
+  }
+
+  /* ─── SCREENS ───────────────────────────────────────────── */
+  .screen {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 20;
+    transition: opacity 0.8s ease;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; }
+
+  /* ─── TITLE SCREEN ──────────────────────────────────────── */
+  #screen-title {
+    background: var(--ink);
+    gap: 0;
+  }
+
+  .title-word {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-size: clamp(64px, 10vw, 110px);
+    letter-spacing: 0.12em;
+    color: var(--text-bright);
+    line-height: 1;
+    animation: fadeUp 1.2s ease both;
+  }
+  .title-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.4em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-top: 14px;
+    animation: fadeUp 1.2s 0.3s ease both;
+  }
+  .title-tagline {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 18px;
+    color: var(--text-dim);
+    margin-top: 40px;
+    animation: fadeUp 1.2s 0.5s ease both;
+  }
+  .title-how {
+    margin-top: 50px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+    animation: fadeUp 1.2s 0.7s ease both;
+  }
+  .how-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--text-mid);
+    letter-spacing: 0.05em;
+  }
+  .how-orb {
+    width: 10px; height: 10px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .title-divider {
+    width: 1px; height: 60px;
+    background: linear-gradient(to bottom, transparent, var(--border), transparent);
+    margin: 40px auto;
+    animation: fadeUp 1.2s 0.9s ease both;
+  }
+  .btn-start {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--gold);
+    background: transparent;
+    border: 1px solid var(--gold-dim);
+    padding: 14px 40px;
+    cursor: pointer;
+    transition: all 0.4s ease;
+    animation: fadeUp 1.2s 1.1s ease both;
+  }
+  .btn-start:hover {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: #e8c98e;
+    box-shadow: 0 0 30px rgba(200,169,110,0.15);
+  }
+
+  /* ─── DEATH SCREEN ──────────────────────────────────────── */
+  #screen-death {
+    background: rgba(6,6,14,0.92);
+    backdrop-filter: blur(8px);
+    gap: 4px;
+    text-align: center;
+  }
+  .death-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-size: 52px;
+    color: var(--text-bright);
+    letter-spacing: 0.1em;
+  }
+  .death-reason {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 18px;
+    color: var(--text-dim);
+    margin-top: 8px;
+  }
+  .death-scores {
+    display: flex;
+    gap: 60px;
+    margin-top: 40px;
+    justify-content: center;
+  }
+  .death-score-block { text-align: center; }
+  .dsb-label {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+  .dsb-value {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 44px;
+    font-weight: 300;
+    color: var(--text-bright);
+    line-height: 1.1;
+    margin-top: 4px;
+  }
+  .dsb-value.gold { color: var(--gold); }
+
+  /* ─── CANVAS ────────────────────────────────────────────── */
+  #canvas { display: block; position: fixed; inset: 0; z-index: 1; }
+
+  /* ─── HUD ───────────────────────────────────────────────── */
+  #hud {
+    position: fixed; inset: 0; z-index: 10;
+    pointer-events: none;
+    padding: 28px 36px;
+  }
+  .hud-top {
+    display: flex; align-items: flex-start;
+    justify-content: space-between;
+  }
+  .hud-score {
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .hud-score-label {
+    font-size: 9px; letter-spacing: 0.4em;
+    color: var(--text-dim); text-transform: uppercase;
+  }
+  .hud-score-value {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 40px; font-weight: 300;
+    color: var(--text-bright); line-height: 1;
+    transition: color 0.3s;
+  }
+  .hud-score-value.flash { color: var(--gold); }
+  .hud-combo {
+    text-align: right;
+  }
+  .hud-combo-label {
+    font-size: 9px; letter-spacing: 0.4em;
+    color: var(--text-dim); text-transform: uppercase;
+  }
+  .hud-combo-value {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 32px; font-weight: 300;
+    color: var(--text-bright); line-height: 1.1;
+    text-align: right;
+  }
+
+  /* ─── CHAIN BAR ─────────────────────────────────────────── */
+  #chain-bar {
+    position: fixed; bottom: 32px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 10; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .chain-label {
+    font-size: 9px; letter-spacing: 0.35em;
+    color: var(--text-dim); text-transform: uppercase;
+  }
+  #chain-slots {
+    display: flex; gap: 6px; align-items: center;
+  }
+  .chain-slot {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid var(--border);
+    transition: all 0.25s ease;
+    position: relative;
+  }
+  .chain-slot.filled {
+    border-color: transparent;
+    box-shadow: 0 0 12px currentColor;
+  }
+  .chain-slot.pulse {
+    animation: slotPulse 0.4s ease;
+  }
+  .chain-dot {
+    width: 4px; height: 4px; border-radius: 50%;
+    background: var(--border);
+    margin: 0 2px;
+  }
+
+  /* ─── SYNTHESIS FLASH ───────────────────────────────────── */
+  #synthesis-flash {
+    position: fixed; inset: 0; z-index: 15;
+    pointer-events: none; opacity: 0;
+    transition: opacity 0.1s;
+  }
+  #synthesis-text {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 16; pointer-events: none;
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 56px;
+    color: rgba(255,255,255,0.0);
+    text-align: center;
+    transition: none;
+  }
+
+  /* ─── DANGER VIGNETTE ───────────────────────────────────── */
+  #danger-vignette {
+    position: fixed; inset: 0; z-index: 8;
+    pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(180,30,30,0.4) 100%);
+    transition: opacity 0.3s;
+  }
+
+  /* ─── ANIMATIONS ────────────────────────────────────────── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slotPulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.4); }
+    100% { transform: scale(1); }
+  }
+  @keyframes synthPop {
+    0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.5); }
+    20%  { opacity: 1; transform: translate(-50%,-50%) scale(1.05); }
+    70%  { opacity: 0.9; transform: translate(-50%,-50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%,-50%) scale(1.1); }
+  }
+</style>
 </head>
 <body>
 
-<div id="ui">
-    <h1>DREAMCRAFT <span style="font-weight: 200; font-size: 0.5em; letter-spacing: 4px;">SYNTHESIS</span></h1>
-    <input type="text" id="dreamInput" placeholder="Describe your dream to begin...">
-    <button onclick="startGame()">MANIFEST</button>
-    <div id="stats">
-        <span>SCORE: <span id="score">0</span></span>
-        <span>COMBO: <span id="combo">1.0</span>x</span>
-        <span>BEST: <span id="highScore" class="high">0</span></span>
+<!-- ── CANVAS ───────────────────────────────────────────────────────── -->
+<canvas id="canvas"></canvas>
+
+<!-- ── HUD ─────────────────────────────────────────────────────────── -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-score">
+      <span class="hud-score-label">luminance</span>
+      <span class="hud-score-value" id="hud-score">0</span>
     </div>
+    <div class="hud-combo">
+      <span class="hud-combo-label">resonance</span>
+      <span class="hud-combo-value" id="hud-combo">×1.0</span>
+    </div>
+  </div>
 </div>
 
-<div id="canvas-container">
-    <canvas id="gameCanvas" width="900" height="500"></canvas>
+<div id="chain-bar" class="hidden">
+  <span class="chain-label">memory chain</span>
+  <div id="chain-slots"></div>
+</div>
+
+<!-- ── SYNTHESIS EFFECTS ────────────────────────────────────────────── -->
+<div id="synthesis-flash"></div>
+<div id="synthesis-text"></div>
+<div id="danger-vignette"></div>
+
+<!-- ── SCREENS ──────────────────────────────────────────────────────── -->
+<div class="screen" id="screen-title">
+  <div class="title-word">LUMINA</div>
+  <div class="title-sub">A Memory Weaving Game</div>
+  <p class="title-tagline">Collect light. Find your pattern. Don't look behind you.</p>
+  <div class="title-divider"></div>
+  <div class="title-how">
+    <div class="how-row">
+      <div class="how-orb" style="background:var(--c1);box-shadow:0 0 8px var(--c1)"></div>
+      <span>Drift into glowing memories — collect them</span>
+    </div>
+    <div class="how-row">
+      <div class="how-orb" style="background:var(--c2);box-shadow:0 0 8px var(--c2)"></div>
+      <span>Match two of the same colour to synthesise light</span>
+    </div>
+    <div class="how-row">
+      <div class="how-orb" style="background:var(--c4);box-shadow:0 0 8px var(--c4)"></div>
+      <span>Your shadow follows 3 seconds behind — never let it catch you</span>
+    </div>
+    <div class="how-row">
+      <div class="how-orb" style="background:rgba(255,255,255,0.5)"></div>
+      <span>Void wraiths drift in over time — avoid them</span>
+    </div>
+    <div class="how-row" style="color:var(--text-dim)">
+      <div style="width:10px;height:10px;border:1px solid var(--text-dim);flex-shrink:0"></div>
+      <span>7 unmatched memories overloads your chain — and ends the dream</span>
+    </div>
+  </div>
+  <div class="title-divider"></div>
+  <button class="btn-start" id="btn-begin">BEGIN THE DREAM</button>
+</div>
+
+<div class="screen hidden" id="screen-death">
+  <div class="death-title">The Dream Fades</div>
+  <div class="death-reason" id="death-reason">—</div>
+  <div class="death-scores">
+    <div class="death-score-block">
+      <div class="dsb-label">luminance gathered</div>
+      <div class="dsb-value" id="death-score">0</div>
+    </div>
+    <div class="death-score-block">
+      <div class="dsb-label">highest ever</div>
+      <div class="dsb-value gold" id="death-best">0</div>
+    </div>
+  </div>
+  <div class="title-divider" style="margin-top:40px;margin-bottom:32px;animation:none;opacity:1"></div>
+  <button class="btn-start" id="btn-again" style="animation:none;opacity:1">DREAM AGAIN</button>
 </div>
 
 <script>
-let pyodideReadyPromise = loadPyodide();
-let canvas = document.getElementById("gameCanvas");
-let ctx = canvas.getContext("2d");
+// ═══════════════════════════════════════════════════════════════════════
+// LUMINA — core game engine
+// ═══════════════════════════════════════════════════════════════════════
 
-let game = {
-    running: false,
-    score: 0,
-    highScore: localStorage.getItem('dc_high') || 0,
-    combo: 1,
-    time: 0,
-    shake: 0,
-    fragments: [],
-    nightmares: [],
-    history: [] // For the Mimic Shadow
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── CONSTANTS ──────────────────────────────────────────────────────────
+const COLORS = [
+  { key: 'azure',  hex: '#7eb8f7', glow: 'rgba(126,184,247,0.5)' },
+  { key: 'violet', hex: '#a78bfa', glow: 'rgba(167,139,250,0.5)' },
+  { key: 'mint',   hex: '#34d399', glow: 'rgba(52,211,153,0.5)'  },
+  { key: 'rose',   hex: '#f472b6', glow: 'rgba(244,114,182,0.5)' },
+  { key: 'amber',  hex: '#fbbf24', glow: 'rgba(251,191,36,0.5)'  },
+];
+const MAX_CHAIN = 7;
+const SHADOW_DELAY = 90; // frames at 60fps = ~1.5s
+const SPAWN_INTERVAL = 55;
+const WRAITH_START = 400;
+const WRAITH_INTERVAL = 200;
+
+const SYNTH_WORDS = [
+  'Synthesis', 'Resonance', 'Confluence', 'Awakening',
+  'Convergence', 'Clarity', 'Luminance', 'Radiance'
+];
+
+// ── STATE ──────────────────────────────────────────────────────────────
+let state = {
+  phase: 'title', // title | playing | dead
+  score: 0,
+  combo: 1.0,
+  highScore: parseInt(localStorage.getItem('lumina_hi') || '0'),
+  frame: 0,
+  shakeX: 0, shakeY: 0, shakeDecay: 0,
+  deathReason: '',
 };
 
 let player = {
-    x: 450, y: 250, size: 12, vx: 0, vy: 0,
-    tail: [], // The 2048-style fragment chain
-    color: '#6c5ce7'
+  x: 0, y: 0,
+  vx: 0, vy: 0,
+  size: 9,
+  trail: [],      // [{x,y}] position history for shadow
+  chain: [],      // collected memories [{colorIdx, age}]
 };
 
-const COLORS = ["#55efc4", "#81ecec", "#74b9ff", "#a29bfe", "#ff7675"];
+let particles = [];  // {x,y,vx,vy,r,alpha,color,life,maxLife,type}
+let memories = [];   // floating collectibles
+let wraiths = [];    // void enemies
+let backgroundStars = [];
+let floatingDust = [];
 
-function init() {
-    game.score = 0;
-    game.combo = 1;
-    game.fragments = [];
-    game.nightmares = [];
-    game.history = [];
-    game.time = 0;
-    player.tail = [];
-    player.x = canvas.width/2;
-    player.y = canvas.height/2;
-    game.running = true;
-    document.getElementById('highScore').textContent = game.highScore;
-    requestAnimationFrame(loop);
+// ── KEYBOARD ───────────────────────────────────────────────────────────
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.key] = true; e.preventDefault(); });
+window.addEventListener('keyup',   e => { keys[e.key] = false; });
+
+// ── INIT BACKGROUND ────────────────────────────────────────────────────
+function initBackground() {
+  backgroundStars = [];
+  for (let i = 0; i < 180; i++) {
+    backgroundStars.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.2 + 0.2,
+      alpha: Math.random() * 0.4 + 0.05,
+      twinkle: Math.random() * Math.PI * 2,
+      twinkleSpeed: Math.random() * 0.015 + 0.005,
+    });
+  }
+  floatingDust = [];
+  for (let i = 0; i < 40; i++) {
+    floatingDust.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 2 + 0.5,
+      alpha: Math.random() * 0.12 + 0.02,
+      vx: (Math.random() - 0.5) * 0.15,
+      vy: (Math.random() - 0.5) * 0.15,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)].hex,
+    });
+  }
 }
 
+// ── GAME INIT ──────────────────────────────────────────────────────────
+function startGame() {
+  state.score = 0;
+  state.combo = 1.0;
+  state.frame = 0;
+  state.shakeX = 0; state.shakeY = 0; state.shakeDecay = 0;
+
+  player.x = W / 2; player.y = H / 2;
+  player.vx = 0; player.vy = 0;
+  player.trail = [];
+  player.chain = [];
+
+  memories = [];
+  wraiths = [];
+  particles = [];
+
+  initBackground();
+  updateHUD();
+  updateChainBar();
+
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('chain-bar').classList.remove('hidden');
+
+  state.phase = 'playing';
+  requestAnimationFrame(loop);
+}
+
+// ── MAIN LOOP ──────────────────────────────────────────────────────────
 function loop() {
-    if (!game.running) return;
-    update();
-    draw();
-    requestAnimationFrame(loop);
+  if (state.phase !== 'playing') return;
+  state.frame++;
+  update();
+  render();
+  requestAnimationFrame(loop);
 }
 
+// ── UPDATE ─────────────────────────────────────────────────────────────
 function update() {
-    game.time++;
-    
-    // 1. Input & Physics (Velocity based)
-    const speed = 0.8;
-    if (keys['w'] || keys['ArrowUp']) player.vy -= speed;
-    if (keys['s'] || keys['ArrowDown']) player.vy += speed;
-    if (keys['a'] || keys['ArrowLeft']) player.vx -= speed;
-    if (keys['d'] || keys['ArrowRight']) player.vx += speed;
-    
-    player.vx *= 0.93;
-    player.vy *= 0.93;
-    player.x += player.vx;
-    player.y += player.vy;
+  const f = state.frame;
 
-    // Boundaries
-    if (player.x < 0 || player.x > canvas.width || player.y < 0 || player.y > canvas.height) {
-        die("Lost in the Void");
-    }
+  // ── Input ──────────────────────────────────────────────────────────
+  const accel = 0.72;
+  const friction = 0.91;
+  if (keys['w'] || keys['ArrowUp'])    player.vy -= accel;
+  if (keys['s'] || keys['ArrowDown'])  player.vy += accel;
+  if (keys['a'] || keys['ArrowLeft'])  player.vx -= accel;
+  if (keys['d'] || keys['ArrowRight']) player.vx += accel;
 
-    // 2. Track History for the Shadow Mimic
-    game.history.push({x: player.x, y: player.y});
-    if (game.history.length > 90) game.history.shift(); // 1.5 second delay
+  const speed = Math.hypot(player.vx, player.vy);
+  const maxSpeed = 7;
+  if (speed > maxSpeed) {
+    player.vx = (player.vx / speed) * maxSpeed;
+    player.vy = (player.vy / speed) * maxSpeed;
+  }
 
-    // 3. Spawning
-    if (game.time % 50 === 0) {
-        game.fragments.push({
-            x: Math.random() * (canvas.width-40) + 20,
-            y: Math.random() * (canvas.height-40) + 20,
-            color: COLORS[Math.floor(Math.random() * COLORS.length)],
-            life: 400
-        });
-    }
-    
-    if (game.time % 150 === 0 && game.time > 300) {
-        game.nightmares.push({
-            x: Math.random() * canvas.width,
-            y: Math.random() * canvas.height,
-            vx: (Math.random() - 0.5) * 3,
-            vy: (Math.random() - 0.5) * 3
-        });
-    }
+  player.vx *= friction;
+  player.vy *= friction;
+  player.x += player.vx;
+  player.y += player.vy;
 
-    // 4. Collision & Synthesis Logic (The "2048" Heart)
-    game.fragments.forEach((f, i) => {
-        let d = Math.hypot(player.x - f.x, player.y - f.y);
-        if (d < 25) {
-            game.fragments.splice(i, 1);
-            
-            // Check for color match with last item in tail
-            if (player.tail.length > 0 && player.tail[player.tail.length-1].color === f.color) {
-                // SYNTHESIS!
-                player.tail.pop();
-                game.score += 100 * game.combo;
-                game.combo += 0.2;
-                game.shake = 10;
-            } else {
-                player.tail.push({ color: f.color });
-                if (player.tail.length > 10) die("Overwhelmed by Fragments");
-            }
-            updateUI();
-        }
+  // ── Boundary ───────────────────────────────────────────────────────
+  const margin = 20;
+  if (player.x < margin) { player.x = margin; player.vx *= -0.4; }
+  if (player.x > W-margin) { player.x = W-margin; player.vx *= -0.4; }
+  if (player.y < margin) { player.y = margin; player.vy *= -0.4; }
+  if (player.y > H-margin) { player.y = H-margin; player.vy *= -0.4; }
+
+  // ── Trail for shadow ───────────────────────────────────────────────
+  player.trail.push({ x: player.x, y: player.y });
+  if (player.trail.length > SHADOW_DELAY + 10) player.trail.shift();
+
+  // ── Ambient particles from player ─────────────────────────────────
+  if (f % 4 === 0) {
+    particles.push({
+      x: player.x, y: player.y,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: (Math.random() - 0.5) * 0.6,
+      r: Math.random() * 2.5 + 1,
+      alpha: 0.25, color: '#ffffff',
+      life: 60, maxLife: 60, type: 'dust'
     });
+  }
 
-    // 5. Nightmare & Shadow Mimic Collision
-    game.nightmares.forEach(n => {
-        n.x += n.vx; n.y += n.vy;
-        if (n.x < 0 || n.x > canvas.width) n.vx *= -1;
-        if (n.y < 0 || n.y > canvas.height) n.vy *= -1;
-        if (Math.hypot(player.x - n.x, player.y - n.y) < 20) die("Consumed by Nightmares");
+  // ── Spawn memories ─────────────────────────────────────────────────
+  if (f % SPAWN_INTERVAL === 0) {
+    const edge = Math.floor(Math.random() * 4);
+    let x, y;
+    const pad = 60;
+    if (edge === 0) { x = Math.random()*(W-pad*2)+pad; y = pad; }
+    else if (edge === 1) { x = W-pad; y = Math.random()*(H-pad*2)+pad; }
+    else if (edge === 2) { x = Math.random()*(W-pad*2)+pad; y = H-pad; }
+    else { x = pad; y = Math.random()*(H-pad*2)+pad; }
+
+    const cIdx = Math.floor(Math.random() * COLORS.length);
+    memories.push({
+      x, y,
+      vx: (Math.random()-0.5)*0.5,
+      vy: (Math.random()-0.5)*0.5,
+      colorIdx: cIdx,
+      age: 0,
+      maxAge: 600,
+      breathe: Math.random() * Math.PI * 2,
     });
+  }
 
-    // The Stalker Mimic (Shadow)
-    if (game.history.length >= 90) {
-        let shadow = game.history[0];
-        if (Math.hypot(player.x - shadow.x, player.y - shadow.y) < 15 && game.time > 100) {
-            die("The Shadow caught your trail");
-        }
+  // ── Spawn wraiths ──────────────────────────────────────────────────
+  if (f > WRAITH_START && f % WRAITH_INTERVAL === 0) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 1.0 + Math.min((f - WRAITH_START) / 3000, 1.8);
+    wraiths.push({
+      x: W/2 + Math.cos(angle)*500,
+      y: H/2 + Math.sin(angle)*500,
+      vx: Math.cos(angle + Math.PI) * spd * (0.7 + Math.random()*0.6),
+      vy: Math.sin(angle + Math.PI) * spd * (0.7 + Math.random()*0.6),
+      wobble: Math.random() * Math.PI * 2,
+      wobbleSpeed: 0.03 + Math.random() * 0.02,
+      r: 11,
+    });
+  }
+
+  // ── Update memories ────────────────────────────────────────────────
+  memories = memories.filter(m => {
+    m.age++;
+    m.breathe += 0.04;
+    m.x += m.vx;
+    m.y += m.vy;
+    // gentle drift toward center
+    m.vx += (W/2 - m.x) * 0.00008;
+    m.vy += (H/2 - m.y) * 0.00008;
+    m.vx *= 0.998;
+    m.vy *= 0.998;
+    if (m.age > m.maxAge) return false;
+
+    // Collect
+    const dist = Math.hypot(player.x - m.x, player.y - m.y);
+    if (dist < 28) {
+      collectMemory(m);
+      return false;
     }
+    return true;
+  });
+
+  // ── Update wraiths ─────────────────────────────────────────────────
+  wraiths.forEach(w => {
+    w.wobble += w.wobbleSpeed;
+    // steer toward player
+    const dx = player.x - w.x;
+    const dy = player.y - w.y;
+    const d = Math.hypot(dx, dy);
+    w.vx += (dx/d)*0.018;
+    w.vy += (dy/d)*0.018;
+    const spd = Math.hypot(w.vx, w.vy);
+    const maxWS = 2.4;
+    if (spd > maxWS) { w.vx = (w.vx/spd)*maxWS; w.vy = (w.vy/spd)*maxWS; }
+    w.x += w.vx + Math.sin(w.wobble)*0.5;
+    w.y += w.vy + Math.cos(w.wobble*1.3)*0.5;
+
+    if (Math.hypot(player.x - w.x, player.y - w.y) < player.size + w.r) {
+      die('Consumed by the void');
+    }
+  });
+
+  // ── Shadow ─────────────────────────────────────────────────────────
+  if (player.trail.length >= SHADOW_DELAY) {
+    const shadow = player.trail[0];
+    const dist = Math.hypot(player.x - shadow.x, player.y - shadow.y);
+    if (dist < player.size + 10 && f > 120) {
+      die('Caught by your own shadow');
+    }
+
+    // Danger vignette
+    const dangerZone = Math.max(0, 1 - dist / 160);
+    document.getElementById('danger-vignette').style.opacity = dangerZone * 0.85;
+  }
+
+  // ── Particles update ───────────────────────────────────────────────
+  particles = particles.filter(p => {
+    p.x += p.vx; p.y += p.vy;
+    p.vx *= 0.97; p.vy *= 0.97;
+    p.life--;
+    p.alpha = (p.life / p.maxLife) * (p.type === 'dust' ? 0.25 : 0.9);
+    return p.life > 0;
+  });
+
+  // ── Dust ───────────────────────────────────────────────────────────
+  floatingDust.forEach(d => {
+    d.x += d.vx; d.y += d.vy;
+    if (d.x < 0) d.x += W; if (d.x > W) d.x -= W;
+    if (d.y < 0) d.y += H; if (d.y > H) d.y -= H;
+  });
+
+  // ── Screen shake ───────────────────────────────────────────────────
+  if (state.shakeDecay > 0) {
+    state.shakeX = (Math.random()-0.5)*state.shakeDecay;
+    state.shakeY = (Math.random()-0.5)*state.shakeDecay;
+    state.shakeDecay *= 0.82;
+    if (state.shakeDecay < 0.3) state.shakeDecay = 0;
+  } else { state.shakeX = 0; state.shakeY = 0; }
+
+  // ── Combo decay ────────────────────────────────────────────────────
+  if (f % 180 === 0 && state.combo > 1.0) {
+    state.combo = Math.max(1.0, state.combo - 0.1);
+    updateHUD();
+  }
 }
 
-function draw() {
-    // Screen Shake
+// ── COLLECT MEMORY ──────────────────────────────────────────────────────
+function collectMemory(m) {
+  const chain = player.chain;
+
+  // Spawn collect particles
+  for (let i = 0; i < 8; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = Math.random() * 2.5 + 0.5;
+    particles.push({
+      x: m.x, y: m.y,
+      vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed,
+      r: Math.random()*2.5+1,
+      alpha: 0.9, color: COLORS[m.colorIdx].hex,
+      life: 40, maxLife: 40, type: 'collect'
+    });
+  }
+
+  // Check for synthesis: last in chain matches this one
+  if (chain.length > 0 && chain[chain.length-1].colorIdx === m.colorIdx) {
+    // SYNTHESIS!
+    chain.pop();
+    const points = Math.floor(100 * state.combo);
+    state.score += points;
+    state.combo = Math.min(state.combo + 0.3, 5.0);
+    state.shakeDecay = 6;
+    triggerSynthesis(m.x, m.y, COLORS[m.colorIdx]);
+    updateHUD();
+    updateChainBar();
+    return;
+  }
+
+  // Push to chain
+  chain.push({ colorIdx: m.colorIdx, age: state.frame });
+
+  if (chain.length > MAX_CHAIN) {
+    die('Memory chain overloaded');
+    return;
+  }
+
+  updateHUD();
+  updateChainBar();
+}
+
+// ── SYNTHESIS EFFECT ────────────────────────────────────────────────────
+function triggerSynthesis(x, y, colorObj) {
+  // Burst particles
+  for (let i = 0; i < 28; i++) {
+    const angle = (i / 28) * Math.PI * 2;
+    const speed = Math.random() * 5 + 2;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed,
+      r: Math.random()*3+1.5,
+      alpha: 1, color: colorObj.hex,
+      life: 70, maxLife: 70, type: 'burst'
+    });
+  }
+  // Ring particles
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle)*3, vy: Math.sin(angle)*3,
+      r: 2, alpha: 0.6, color: '#ffffff',
+      life: 50, maxLife: 50, type: 'ring'
+    });
+  }
+
+  // Flash
+  const flash = document.getElementById('synthesis-flash');
+  flash.style.background = `radial-gradient(ellipse at ${x}px ${y}px, ${colorObj.glow} 0%, transparent 60%)`;
+  flash.style.opacity = '1';
+  setTimeout(() => flash.style.opacity = '0', 100);
+
+  // Word
+  const txt = document.getElementById('synthesis-text');
+  const word = SYNTH_WORDS[Math.floor(Math.random() * SYNTH_WORDS.length)];
+  txt.textContent = word;
+  txt.style.color = colorObj.hex;
+  txt.style.animation = 'none';
+  txt.offsetWidth; // reflow
+  txt.style.animation = 'synthPop 1.1s ease forwards';
+}
+
+// ── RENDER ─────────────────────────────────────────────────────────────
+function render() {
+  ctx.save();
+  ctx.translate(state.shakeX, state.shakeY);
+
+  // ── Background ───────────────────────────────────────────────────
+  ctx.fillStyle = '#06060e';
+  ctx.fillRect(-10, -10, W+20, H+20);
+
+  // ── Stars ────────────────────────────────────────────────────────
+  backgroundStars.forEach(s => {
+    s.twinkle += s.twinkleSpeed;
+    const a = s.alpha * (0.6 + 0.4 * Math.sin(s.twinkle));
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,255,255,${a})`;
+    ctx.fill();
+  });
+
+  // ── Floating dust ────────────────────────────────────────────────
+  floatingDust.forEach(d => {
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r, 0, Math.PI*2);
+    ctx.fillStyle = d.color.replace(')', `,${d.alpha})`).replace('rgb', 'rgba') || `rgba(255,255,255,${d.alpha})`;
+    // simplified:
+    ctx.globalAlpha = d.alpha;
+    ctx.fillStyle = d.color;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+
+  // ── Shadow trail ────────────────────────────────────────────────
+  if (player.trail.length > 2) {
+    const trailLen = Math.min(player.trail.length, SHADOW_DELAY);
+    for (let i = 1; i < trailLen; i++) {
+      const t = player.trail[player.trail.length - i];
+      const alpha = (1 - i/trailLen) * 0.04;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 3, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(200,100,100,${alpha})`;
+      ctx.fill();
+    }
+  }
+
+  // ── Shadow entity ───────────────────────────────────────────────
+  if (player.trail.length >= SHADOW_DELAY && state.frame > 60) {
+    const shadow = player.trail[0];
+    const shadowDist = Math.hypot(player.x - shadow.x, player.y - shadow.y);
+    const intensity = Math.max(0, 1 - shadowDist/200);
+
     ctx.save();
-    if (game.shake > 0) {
-        ctx.translate(Math.random()*game.shake, Math.random()*game.shake);
-        game.shake *= 0.9;
-    }
-
-    ctx.fillStyle = '#0a0a12';
-    ctx.fillRect(0,0,canvas.width, canvas.height);
-
-    // Draw Shadow Trail
-    if (game.history.length > 1) {
-        ctx.beginPath();
-        ctx.strokeStyle = "rgba(255, 0, 0, 0.2)";
-        ctx.lineWidth = 2;
-        game.history.forEach(p => ctx.lineTo(p.x, p.y));
-        ctx.stroke();
-    }
-
-    // Draw Shadow Mimic
-    if (game.history.length >= 90) {
-        let s = game.history[0];
-        ctx.fillStyle = "red";
-        ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI*2); ctx.fill();
-    }
-
-    // Draw Fragments
-    game.fragments.forEach(f => {
-        ctx.shadowBlur = 15; ctx.shadowColor = f.color;
-        ctx.fillStyle = f.color;
-        ctx.beginPath(); ctx.arc(f.x, f.y, 6, 0, Math.PI*2); ctx.fill();
-    });
-
-    // Draw Nightmares
-    ctx.shadowBlur = 0;
-    game.nightmares.forEach(n => {
-        ctx.fillStyle = "white";
-        ctx.beginPath(); ctx.arc(n.x, n.y, 10, 0, Math.PI*2); ctx.fill();
-    });
-
-    // Draw Player Tail (The Visual Build-up)
-    player.tail.forEach((t, i) => {
-        let target = game.history[game.history.length - (i * 8) - 1] || player;
-        ctx.fillStyle = t.color;
-        ctx.beginPath(); ctx.arc(target.x, target.y, 8 - (i*0.5), 0, Math.PI*2); ctx.fill();
-    });
-
-    // Draw Player
-    ctx.fillStyle = "white";
-    ctx.beginPath(); ctx.arc(player.x, player.y, player.size, 0, Math.PI*2); ctx.fill();
-    
+    ctx.shadowBlur = 20 + intensity * 30;
+    ctx.shadowColor = `rgba(220,80,80,${0.3 + intensity*0.7})`;
+    ctx.beginPath();
+    ctx.arc(shadow.x, shadow.y, 7 + intensity*4, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(200,80,80,${0.5 + intensity*0.5})`;
+    ctx.fill();
+    // inner white flicker
+    ctx.beginPath();
+    ctx.arc(shadow.x, shadow.y, 2.5, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,180,180,${0.6 + intensity*0.4})`;
+    ctx.fill();
     ctx.restore();
+  }
+
+  // ── Memories ─────────────────────────────────────────────────────
+  memories.forEach(m => {
+    const c = COLORS[m.colorIdx];
+    const pulse = 1 + Math.sin(m.breathe) * 0.18;
+    const ageAlpha = Math.min(1, m.age / 30) * Math.max(0, 1 - (m.age - m.maxAge*0.8) / (m.maxAge*0.2));
+    const r = 6 * pulse;
+
+    ctx.save();
+    ctx.globalAlpha = ageAlpha;
+
+    // Outer glow
+    const grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, r*5);
+    grad.addColorStop(0, c.glow);
+    grad.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, r*5, 0, Math.PI*2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Core
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = c.hex;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, r, 0, Math.PI*2);
+    ctx.fillStyle = c.hex;
+    ctx.fill();
+
+    // Highlight
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(m.x - r*0.25, m.y - r*0.3, r*0.35, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  // ── Wraiths ───────────────────────────────────────────────────────
+  wraiths.forEach(w => {
+    const pulse = 1 + Math.sin(w.wobble * 1.7) * 0.1;
+    ctx.save();
+    ctx.shadowBlur = 25;
+    ctx.shadowColor = 'rgba(180,180,220,0.4)';
+    // Wispy outer
+    const grad = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, w.r*3.5);
+    grad.addColorStop(0, 'rgba(210,210,255,0.15)');
+    grad.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, w.r*3.5, 0, Math.PI*2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    // Core
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, w.r * pulse, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(230,230,255,0.85)';
+    ctx.fill();
+    // Eye
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, 3, 0, Math.PI*2);
+    ctx.fillStyle = '#06060e';
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // ── Particles ─────────────────────────────────────────────────────
+  particles.forEach(p => {
+    ctx.save();
+    ctx.globalAlpha = p.alpha;
+    ctx.shadowBlur = p.type === 'burst' ? 12 : 0;
+    ctx.shadowColor = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // ── Player ────────────────────────────────────────────────────────
+  const speedMag = Math.hypot(player.vx, player.vy);
+  const glow = 15 + speedMag * 3;
+
+  ctx.save();
+  // Outer aura
+  const pGrad = ctx.createRadialGradient(player.x, player.y, 0, player.x, player.y, glow*3);
+  pGrad.addColorStop(0, 'rgba(255,255,255,0.06)');
+  pGrad.addColorStop(1, 'transparent');
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, glow*3, 0, Math.PI*2);
+  ctx.fillStyle = pGrad;
+  ctx.fill();
+
+  // Glow
+  ctx.shadowBlur = glow;
+  ctx.shadowColor = 'rgba(255,255,255,0.8)';
+
+  // Body
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.size, 0, Math.PI*2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+
+  // Highlight
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.arc(player.x - player.size*0.3, player.y - player.size*0.35, player.size*0.35, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.fill();
+
+  ctx.restore();
+
+  ctx.restore(); // end shake
 }
 
-function updateUI() {
-    document.getElementById('score').textContent = Math.floor(game.score);
-    document.getElementById('combo').textContent = game.combo.toFixed(1);
+// ── UI UPDATES ─────────────────────────────────────────────────────────
+function updateHUD() {
+  document.getElementById('hud-score').textContent = Math.floor(state.score).toLocaleString();
+  document.getElementById('hud-combo').textContent = '×' + state.combo.toFixed(1);
 }
 
-function die(reason) {
-    game.running = false;
-    if (game.score > game.highScore) {
-        game.highScore = game.score;
-        localStorage.setItem('dc_high', game.score);
+function updateChainBar() {
+  const el = document.getElementById('chain-slots');
+  el.innerHTML = '';
+  for (let i = 0; i < MAX_CHAIN; i++) {
+    if (i > 0) {
+      const dot = document.createElement('div');
+      dot.className = 'chain-dot';
+      el.appendChild(dot);
     }
-    alert(`DREAM COLLAPSED\nReason: ${reason}\nScore: ${game.score}`);
-    init();
+    const slot = document.createElement('div');
+    slot.className = 'chain-slot' + (i < player.chain.length ? ' filled pulse' : '');
+    if (i < player.chain.length) {
+      const c = COLORS[player.chain[i].colorIdx];
+      slot.style.background = c.hex;
+      slot.style.color = c.hex;
+      slot.style.boxShadow = `0 0 10px ${c.hex}, inset 0 0 4px rgba(255,255,255,0.3)`;
+    }
+    el.appendChild(slot);
+  }
 }
 
-let keys = {};
-window.onkeydown = (e) => keys[e.key] = true;
-window.onkeyup = (e) => keys[e.key] = false;
+// ── DIE ────────────────────────────────────────────────────────────────
+function die(reason) {
+  state.phase = 'dead';
+  state.deathReason = reason;
 
-async function startGame() {
-    const text = document.getElementById('dreamInput').value;
-    if (!text) return alert("You must describe the dream to manifest it.");
-    
-    // Logic setup via Pyodide
-    let py = await pyodideReadyPromise;
-    await py.runPythonAsync(`
-def setup(t):
-    t = t.lower()
-    return "#ff7675" if "scary" in t or "dark" in t else "#6
+  if (state.score > state.highScore) {
+    state.highScore = state.score;
+    localStorage.setItem('lumina_hi', state.score);
+  }
+
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('chain-bar').classList.add('hidden');
+  document.getElementById('danger-vignette').style.opacity = '0';
+
+  document.getElementById('death-score').textContent = Math.floor(state.score).toLocaleString();
+  document.getElementById('death-best').textContent = Math.floor(state.highScore).toLocaleString();
+  document.getElementById('death-reason').textContent = reason;
+
+  const scr = document.getElementById('screen-death');
+  scr.classList.remove('hidden');
+
+  // Keep rendering (background still animates)
+  renderIdle();
+}
+
+function renderIdle() {
+  if (state.phase !== 'dead') return;
+  // gentle background pulse
+  ctx.fillStyle = '#06060e';
+  ctx.fillRect(0, 0, W, H);
+  backgroundStars.forEach(s => {
+    s.twinkle += s.twinkleSpeed * 0.5;
+    const a = s.alpha * (0.5 + 0.5 * Math.sin(s.twinkle)) * 0.4;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fill();
+  });
+  requestAnimationFrame(renderIdle);
+}
+
+// ── BUTTON WIRING ──────────────────────────────────────────────────────
+document.getElementById('btn-begin').addEventListener('click', () => {
+  document.getElementById('screen-title').classList.add('hidden');
+  startGame();
+});
+document.getElementById('btn-again').addEventListener('click', () => {
+  document.getElementById('screen-death').classList.add('hidden');
+  startGame();
+});
+
+// ── TITLE IDLE RENDER ──────────────────────────────────────────────────
+initBackground();
+(function titleIdle() {
+  if (state.phase !== 'title') return;
+  ctx.fillStyle = '#06060e';
+  ctx.fillRect(0, 0, W, H);
+  backgroundStars.forEach(s => {
+    s.twinkle += s.twinkleSpeed * 0.5;
+    const a = s.alpha * (0.5 + 0.5*Math.sin(s.twinkle));
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fill();
+  });
+  floatingDust.forEach(d => {
+    d.x += d.vx; d.y += d.vy;
+    if (d.x < 0) d.x += W; if (d.x > W) d.x -= W;
+    if (d.y < 0) d.y += H; if (d.y > H) d.y -= H;
+    ctx.globalAlpha = d.alpha * 0.5;
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI*2);
+    ctx.fillStyle = d.color; ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+  requestAnimationFrame(titleIdle);
+})();
+</script>
+</body>
+</html>
